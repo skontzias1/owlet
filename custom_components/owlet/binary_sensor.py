@@ -123,6 +123,21 @@ SENSORS: tuple[OwletBinarySensorEntityDescription, ...] = (
         available_during_charging=True,
     ),
     OwletBinarySensorEntityDescription(
+        key="dream_priority_alarm",
+        translation_key="dream_priority_alarm",
+        device_class=BinarySensorDeviceClass.SOUND,
+        entity_registry_enabled_default=False,
+        available_during_charging=True,
+    ),
+    # The base station's on/off state, for users who keep the switch disabled.
+    OwletBinarySensorEntityDescription(
+        key="base_station_on",
+        translation_key="base_station_monitoring",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        available_during_charging=False,
+    ),
+    OwletBinarySensorEntityDescription(
         key="sock_off",
         translation_key="sock_off",
         device_class=BinarySensorDeviceClass.POWER,

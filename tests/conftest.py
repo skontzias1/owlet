@@ -18,3 +18,9 @@ def frozen_time(freezer: FrozenDateTimeFactory) -> FrozenDateTimeFactory:
     """Keep the fixtures' vitals fresh unless a test moves the clock."""
     freezer.move_to(FIXTURE_NOW)
     return freezer
+
+
+@pytest.fixture(autouse=True)
+def no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Skip the 1 s wait before the one retry after a server error (the clock is frozen)."""
+    monkeypatch.setattr("custom_components.owlet.pyowletapi.api.RETRY_ONCE_DELAY", 0)

@@ -187,9 +187,9 @@ async def test_server_errors_back_off_exponentially(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Without Retry-After, the pause doubles on each failure and resets on success."""
-    statuses = iter(
-        [HTTPStatus.BAD_GATEWAY, HTTPStatus.BAD_GATEWAY, HTTPStatus.OK, HTTPStatus.BAD_GATEWAY]
-    )
+    # Every failing call asks twice (one retry) before it pauses.
+    bad = [HTTPStatus.BAD_GATEWAY, HTTPStatus.BAD_GATEWAY]
+    statuses = iter([*bad, *bad, HTTPStatus.OK, *bad])
 
     async def activate(method, url, data):
         return AiohttpClientMockResponse(method, url, status=next(statuses), json={})
@@ -224,3 +224,94 @@ async def test_backoff_is_capped(
     with pytest.raises(OwletRateLimitError) as err:
         await _api(hass, time.time() + 3600).activate("SERIAL")
     assert err.value.retry_after == 900
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        HTTPStatus.BAD_GATEWAY,
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        HTTPStatus.GATEWAY_TIMEOUT,
+    ],
+)
+async def test_single_server_error_is_retried_once(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, status: HTTPStatus
+) -> None:
+    """One 5xx followed by a good answer: the poll succeeds and nothing is paused."""
+    statuses = iter([status, HTTPStatus.OK, HTTPStatus.OK])
+
+    async def activate(method, url, data):
+        return AiohttpClientMockResponse(method, url, status=next(statuses), json={})
+
+    aioclient_mock.post(ACTIVATE_URL, side_effect=activate)
+    aioclient_mock.get(PROPERTIES_URL, json=PROPERTIES_BODY)
+    api = _api(hass, time.time() + 3600)
+
+    response = await api.get_properties("SERIAL")
+
+    assert response["response"]["CHARGE_STATUS"]["value"] == 1
+    assert aioclient_mock.call_count == 3  # activate, activate again, read
+    # Not paused: the next poll goes straight through.
+    await api.activate("SERIAL")
+    assert aioclient_mock.call_count == 4
+
+
+async def test_two_server_errors_pause_as_before(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A 5xx that repeats on the retry pauses for 30 s, after exactly two requests."""
+    aioclient_mock.post(ACTIVATE_URL, status=HTTPStatus.BAD_GATEWAY)
+    api = _api(hass, time.time() + 3600)
+
+    with pytest.raises(OwletRateLimitError) as err:
+        await api.activate("SERIAL")
+    assert err.value.retry_after == 30
+    assert aioclient_mock.call_count == 2
+
+    with pytest.raises(OwletRateLimitError):
+        await api.activate("SERIAL")
+    assert aioclient_mock.call_count == 2  # paused: nothing sent
+
+
+async def test_rate_limit_is_never_retried(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A 429 pauses at once; asking again would make the limit worse."""
+    aioclient_mock.post(ACTIVATE_URL, status=HTTPStatus.TOO_MANY_REQUESTS)
+
+    with pytest.raises(OwletRateLimitError):
+        await _api(hass, time.time() + 3600).activate("SERIAL")
+    assert aioclient_mock.call_count == 1
+
+
+async def test_server_error_with_retry_after_is_not_retried(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Owlet said when to come back: obey it, don't ask again."""
+    aioclient_mock.post(
+        ACTIVATE_URL, status=HTTPStatus.SERVICE_UNAVAILABLE, headers={"Retry-After": "60"}
+    )
+
+    with pytest.raises(OwletRateLimitError) as err:
+        await _api(hass, time.time() + 3600).activate("SERIAL")
+    assert err.value.retry_after == 60
+    assert aioclient_mock.call_count == 1
+
+
+async def test_network_error_on_the_retry_is_a_connection_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A dropped connection during the retry is reported like any other."""
+    answers = iter([HTTPStatus.BAD_GATEWAY, None])
+
+    async def activate(method, url, data):
+        status = next(answers)
+        if status is None:
+            raise ClientConnectionError
+        return AiohttpClientMockResponse(method, url, status=status, json={})
+
+    aioclient_mock.post(ACTIVATE_URL, side_effect=activate)
+
+    with pytest.raises(OwletConnectionError) as err:
+        await _api(hass, time.time() + 3600).activate("SERIAL")
+    assert not isinstance(err.value, OwletRateLimitError)

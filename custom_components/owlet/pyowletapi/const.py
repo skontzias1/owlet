@@ -42,6 +42,10 @@ PropertyKey = Literal[
     "high_priority_alarm",
     "medium_priority_alarm",
     "low_priority_alarm",
+    "dream_priority_alarm",
+    "base_monitoring_status",
+    "base_firmware",
+    "sock_firmware",
 ]
 
 
@@ -52,6 +56,10 @@ class Properties(TypedDict, total=False):
     high_priority_alarm: bool
     medium_priority_alarm: bool
     low_priority_alarm: bool
+    dream_priority_alarm: bool
+    base_monitoring_status: int
+    base_firmware: str
+    sock_firmware: str
     critical_oxygen_alert: bool
     high_oxygen_alert: bool
     low_battery_alert: bool
@@ -106,6 +114,10 @@ PROPERTIES: dict[type, dict[PropertyKey, str]] = {
         "high_priority_alarm": "PREVIEW_HIGH_PRIORITY_ALARM",
         "medium_priority_alarm": "PREVIEW_MED_PRIORITY_ALARM",
         "low_priority_alarm": "PREVIEW_LOW_PRIORITY_ALARM",
+        "dream_priority_alarm": "PREVIEW_DRM_PRIORITY_ALARM",
+    },
+    int: {
+        "base_monitoring_status": "BASE_MON_STATUS",
     },
 }
 

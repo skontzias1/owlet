@@ -5,6 +5,9 @@ import json
 from typing import Any
 from unittest.mock import patch
 
+import pytest
+
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -115,3 +118,29 @@ async def test_priority_alarms_start_disabled(hass: HomeAssistant) -> None:
         assert hass.states.get(entity_id) is None
         entity = registry.async_get(entity_id)
         assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+@pytest.mark.parametrize("value", ["missing", None, "not json", "{}", "[1, 2]"])
+async def test_unreadable_sock_version_does_not_break_setup(
+    hass: HomeAssistant, value: str | None
+) -> None:
+    """A missing or unreadable oem_sock_version still loads and reports vitals."""
+    properties = _asleep_with()
+    if value == "missing":
+        del properties["response"]["oem_sock_version"]
+    else:
+        properties["response"]["oem_sock_version"]["value"] = value
+
+    entry = await async_init_integration(hass, skip_setup=True)
+    with patch(
+        "custom_components.owlet.OwletAPI.get_properties", return_value=properties
+    ), patch("custom_components.owlet.OwletAPI.authenticate", return_value=None), patch(
+        "custom_components.owlet.OwletAPI.get_devices",
+        return_value=json.loads(load_fixture("get_devices.json")),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(f"sensor.{PREFIX}_heart_rate").state == "97.0"
+    assert hass.states.get(f"binary_sensor.{PREFIX}_low_oxygen_alert").state == "off"

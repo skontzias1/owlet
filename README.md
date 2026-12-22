@@ -36,6 +36,8 @@ This integration provides the following entities:
 - Monitoring state - one of monitoring, low signal, base station off, readings stale, charging, or charged. Handy for a dashboard tile or a single automation trigger.
 - Low signal and discomfort alert binary sensors, plus Owlet's high/medium/low priority alarm flags (disabled by default).
 - Firmware update status (diagnostic).
+- Base station firmware and sock firmware versions, and a read-only Base station monitoring binary sensor (diagnostic).
+- Owlet's raw status codes, disabled by default because their values aren't documented: Dream priority alarm, alert paused status, alerts mask, sock connection status, base battery status and base monitoring status.
 - Sleep session - Smart Sock 3 only. Owlet's own sleep sessions aren't in the API this integration uses, so it tracks them itself:
   - **Sleep session** is on while a session is in progress.
   - **Session started** and **Session ended** give the times. Session ended is unknown while the session is still running.

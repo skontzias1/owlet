@@ -27,6 +27,11 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20)
 BACKOFF_STATUSES = (429, 500, 502, 503, 504)
 MIN_BACKOFF = 30.0
 MAX_BACKOFF = 900.0
+# A lone 5xx is usually a blip. Ask once more before pausing, so one bad
+# answer doesn't cost 30 s of readings. A 429, or any answer with
+# Retry-After, still pauses at once.
+RETRY_ONCE_STATUSES = (500, 502, 503, 504)
+RETRY_ONCE_DELAY = 1.0
 
 
 class SockData(TypedDict):
@@ -559,6 +564,9 @@ class OwletAPI:
             if status == 401:
                 self._auth_token = None
                 await self._reauthenticate()
+                status, body, retry_after = await self._send(method, url, data)
+            if status in RETRY_ONCE_STATUSES and not retry_after:
+                await asyncio.sleep(RETRY_ONCE_DELAY)
                 status, body, retry_after = await self._send(method, url, data)
         except (aiohttp.ClientError, TimeoutError) as err:
             raise OwletConnectionError(f"Error sending request: {err}") from err
