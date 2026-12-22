@@ -99,6 +99,12 @@
             },
             "sleep_session": {
                 "name": "Sleep session"
+            },
+            "dream_priority_alarm": {
+                "name": "Dream priority alarm"
+            },
+            "base_station_monitoring": {
+                "name": "Base station monitoring"
             }
         },
         "sensor": {
@@ -175,6 +181,27 @@
             },
             "wakings": {
                 "name": "Wakings"
+            },
+            "alert_paused_status": {
+                "name": "Alert paused status"
+            },
+            "alerts_mask": {
+                "name": "Alerts mask"
+            },
+            "sock_connection": {
+                "name": "Sock connection status"
+            },
+            "base_battery_status": {
+                "name": "Base battery status"
+            },
+            "base_monitoring_status": {
+                "name": "Base monitoring status"
+            },
+            "base_firmware": {
+                "name": "Base station firmware"
+            },
+            "sock_firmware": {
+                "name": "Sock firmware"
             }
         },
         "switch": {

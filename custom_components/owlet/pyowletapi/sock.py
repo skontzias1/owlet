@@ -210,6 +210,17 @@ class Sock:
         except (KeyError, TypeError, ValueError, AttributeError):
             pass
 
+        for key, raw_name in (
+            ("base_firmware", "oem_base_version"),
+            ("sock_firmware", "oem_sock_version"),
+        ):
+            try:
+                app = json.loads(self._raw_properties[raw_name]["value"])["app"]
+            except (KeyError, TypeError, ValueError):
+                continue
+            if isinstance(app, str):
+                properties[key] = app
+
         if self._version == 3:
             try:
                 vitals = json.loads(
